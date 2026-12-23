@@ -35,7 +35,7 @@ import products  # noqa: E402, F401  Side-effects
 import workflows  # noqa: E402, F401  Side-effects
 from db.models import CustomerTable  # noqa: E402
 from products.product_types.switch import Switch  # noqa: E402
-from services import lso_client, netbox  # noqa: E402
+from services import lso_client, lso_reports, netbox  # noqa: E402
 from settings import settings  # noqa: E402
 
 REAL_NETBOX = os.environ.get("NETBOX_TEST_URL")
@@ -126,6 +126,9 @@ def lso(monkeypatch: pytest.MonkeyPatch) -> FakeLso:
     monkeypatch.setenv("ORCHESTRATOR_URL", "http://orchestrator:8080")
     monkeypatch.setattr(settings, "LSO_REPORT_TOKEN", "secret")
     monkeypatch.setattr(lso_client.requests, "post", fake.post)
+    with lso_reports.connect() as redis:  # the database is rolled back after a test, Redis is not
+        for key in redis.scan_iter("campus:*"):
+            redis.delete(key)
     return fake
 
 
