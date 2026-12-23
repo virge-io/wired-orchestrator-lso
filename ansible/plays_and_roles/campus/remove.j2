@@ -1,0 +1,4 @@
+{% for name in campus.remove %}
+delete apply-groups wfo-corelink-{{ name }}
+delete groups wfo-corelink-{{ name }}
+{% endfor %}

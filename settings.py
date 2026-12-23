@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     CAMPUS_MGMT_PREFIX: str = "10.100.0.0/24"
     CAMPUS_MGMT_VLAN: int = 100
     CAMPUS_LOOPBACK_PREFIX: str = "10.100.255.0/24"
+    LSO_REPORT_TOKEN: str = ""  # shared with LSO, which sends it along with the results of a playbook
 
 
 settings = Settings()

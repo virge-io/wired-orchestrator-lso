@@ -72,6 +72,21 @@ jobs:
           DATABASE_URI: postgresql+psycopg://nwa:nwa@localhost:5432/workflow-test
           CACHE_URI: redis://localhost:6379/0
 
+  playbooks:
+    name: Check the campus playbooks
+    runs-on: ubuntu-26.04
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build the LSO image
+        run: docker build -t lso docker/lso
+
+      - name: Check the syntax, with the modules that LSO uses
+        run: >-
+          docker run --rm -v ./ansible/plays_and_roles:/playbooks:ro -w /playbooks lso
+          ansible-playbook --syntax-check -i localhost, campus_config.yaml campus_facts.yaml
+
   validate-compose-and-e2e-tests:
     # Validates the Docker Compose stack is healthy and runs the e2e test suite against it.
     name: Spin up services and run e2e tests

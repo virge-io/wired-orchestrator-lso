@@ -281,6 +281,7 @@ services:
       - ./ansible/plays_and_roles:/app/demo/ansible/playbooks
       - ./ansible/inventory:/opt/ansible_inventory
       - ./docker/lso/config.json:/app/config.json
+      - ./docker/overrides/lso:/app/overrides:ro
 
 volumes:
   netbox-media-files:

@@ -28,13 +28,15 @@ from sqlalchemy.orm import scoped_session, sessionmaker
 ROOT = Path(__file__).parents[2]
 sys.path[:0] = [str(ROOT), str(Path(__file__).parent)]
 
+from lso_fake import FakeLso  # noqa: E402
 from netbox_fake import FakeNetbox  # noqa: E402
 
 import products  # noqa: E402, F401  Side-effects
 import workflows  # noqa: E402, F401  Side-effects
 from db.models import CustomerTable  # noqa: E402
 from products.product_types.switch import Switch  # noqa: E402
-from services import netbox  # noqa: E402
+from services import lso_client, netbox  # noqa: E402
+from settings import settings  # noqa: E402
 
 REAL_NETBOX = os.environ.get("NETBOX_TEST_URL")
 # In an order in which NetBox allows deletion
@@ -113,6 +115,18 @@ def netbox_api(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) 
     api.http_session.mount("http://", fake)
     monkeypatch.setattr(netbox, "api", api)
     yield NS(api=api, fake=fake)
+
+
+@pytest.fixture
+def lso(monkeypatch: pytest.MonkeyPatch) -> FakeLso:
+    """Turns LSO on. Without this fixture the workflows only use NetBox."""
+    fake = FakeLso(ROOT / "ansible" / "plays_and_roles")
+    monkeypatch.setenv("LSO_ENABLED", "True")
+    monkeypatch.setenv("LSO_PLAYBOOK_URL", "http://lso/api/playbook")
+    monkeypatch.setenv("ORCHESTRATOR_URL", "http://orchestrator:8080")
+    monkeypatch.setattr(settings, "LSO_REPORT_TOKEN", "secret")
+    monkeypatch.setattr(lso_client.requests, "post", fake.post)
+    return fake
 
 
 class Campus:

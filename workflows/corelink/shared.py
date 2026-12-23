@@ -2,6 +2,8 @@
 
 from products.product_blocks.corelink import CorelinkAggregateBlockProvisioning, CorelinkMemberBlockProvisioning
 from services import netbox
+from services.campus_config import corelinks_of, target
+from workflows.campus_lso import core_last, is_active
 
 
 def next_ae(device_id: int) -> str:
@@ -58,3 +60,22 @@ def remove_member(member) -> None:
             iface.lag = None
             iface.description = ""
             iface.save()
+
+
+def switches_to_configure(aggregates) -> list[dict]:
+    """Ends that are under management, each with only this LAG."""
+    return core_last([target(agg.switch, corelinks=[agg.lag_name]) for agg in aggregates if is_active(agg.switch)])
+
+
+def switches_to_clean(aggregates) -> tuple[list[dict], list[str]]:
+    """Ends that lose the LAG, and the hostnames of ends that keep it because it is their only way to the core."""
+    clean, keep = [], []
+    for agg in aggregates:
+        if not is_active(agg.switch):
+            continue
+        others = [c for c in corelinks_of(agg.switch.netbox_device_id) if c["name"] != agg.lag_name]
+        if agg.switch.role == "core" or others:
+            clean.append(target(agg.switch, remove=[agg.lag_name]))
+        else:
+            keep.append(agg.switch.hostname)
+    return core_last(clean), keep

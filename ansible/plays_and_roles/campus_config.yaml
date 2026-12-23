@@ -1,0 +1,99 @@
+---
+# Configure Juniper campus switches. Host variables come from services/campus_config.py in the orchestrator.
+#
+# commit=false: only report the difference with the switch.
+# commit=true:  commit with a deadline, check that every switch still answers, and then make the commit final.
+#               Junos restores the old configuration by itself when the last step does not happen in time.
+- name: Configure campus switches
+  hosts: all
+  connection: local
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    minutes_to_confirm: 5
+    config_text: "{{ lookup('ansible.builtin.template', 'campus/remove.j2' if campus.remove else 'campus/config.j2') }}"
+  module_defaults:
+    # User and key come from ANSIBLE_NET_USERNAME and ANSIBLE_NET_SSH_KEYFILE
+    juniper.device.config:
+      host: "{{ ansible_host }}"
+      timeout: 60
+    juniper.device.command:
+      host: "{{ ansible_host }}"
+      timeout: 10
+  tasks:
+    - name: Compare with the switch
+      juniper.device.config:
+        load: "{{ 'set' if campus.remove else 'replace' }}"
+        format: "{{ 'set' if campus.remove else 'text' }}"
+        lines: "{{ config_text.splitlines() }}"
+        # A removal that already happened
+        ignore_warning: ["statement not found"]
+        check: true
+        diff: true
+        commit: false
+      register: compared
+      when: not commit | bool
+
+    - name: Commit with a deadline
+      juniper.device.config:
+        load: "{{ 'set' if campus.remove else 'replace' }}"
+        format: "{{ 'set' if campus.remove else 'text' }}"
+        lines: "{{ config_text.splitlines() }}"
+        ignore_warning: ["statement not found"]
+        check: true
+        diff: true
+        commit: true
+        confirmed: "{{ minutes_to_confirm }}"
+        comment: "{{ comment | default('WFO') }}"
+      register: committed
+      # One by one, in the order of the inventory
+      throttle: 1
+      when: commit | bool
+
+    - name: Check that the switch still answers
+      juniper.device.command:
+        commands: ["show version"]
+        return_output: false
+      register: answer
+      until: answer is succeeded
+      retries: 10
+      delay: 5
+      when: committed is changed
+
+    - name: Make the commit final
+      juniper.device.config:
+        check: true
+        diff: false
+        commit: false
+      register: final
+      until: final is succeeded
+      retries: 5
+      delay: 5
+      when: committed is changed
+
+    # A switch that came back after the deadline also answers, but with its old configuration
+    - name: Check that the configuration is still there
+      juniper.device.config:
+        load: "{{ 'set' if campus.remove else 'replace' }}"
+        format: "{{ 'set' if campus.remove else 'text' }}"
+        lines: "{{ config_text.splitlines() }}"
+        ignore_warning: ["statement not found"]
+        check: false
+        diff: true
+        commit: false
+      register: remaining
+      failed_when: remaining is failed or remaining is changed
+      when: committed is changed
+
+    - name: Report to the orchestrator
+      ansible.builtin.uri:
+        url: "{{ report_url }}/{{ inventory_hostname }}"
+        method: POST
+        headers:
+          X-Report-Token: "{{ lookup('ansible.builtin.env', 'LSO_REPORT_TOKEN') }}"
+        body_format: json
+        body:
+          diff: "{{ (result.diff_lines | default([])) | join('\n') }}"
+        status_code: 204
+      vars:
+        result: "{{ committed if commit | bool else compared }}"
