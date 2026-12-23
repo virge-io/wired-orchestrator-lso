@@ -51,6 +51,10 @@ The config context `campus-base-system` in NetBox holds what all switches share,
 | `users` | list of `{"username", "class", "password_hash", "ssh_key"}`. A password that is not a hash is refused |
 | `core_next_hop` | default route of the core switches. Set it when LSO or an administrator is outside the management VLAN |
 
+## The NMS pages
+
+The UI (`wired-orchestrator-ui-lso`) shows all switches under `/nms`. Live data of a switch is only read when somebody asks for it, and the page shows how old it is.
+
 ## How a change reaches a switch
 
 ```mermaid
@@ -77,4 +81,5 @@ sequenceDiagram
 | `ansible/plays_and_roles/campus/` | Templates that turn it into Junos |
 | `workflows/campus_lso.py` | The steps: facts, dry run, confirm, commit |
 | `services/lso_reports.py` | Endpoint where the playbooks post results. LSO itself only returns the text output of Ansible |
+| `services/nms_api.py`, `services/lso_live.py` | The API of the `/nms` pages in the UI, and what LSO last read from a switch |
 | `tests/unit/junos/` | The complete expected configuration, for review |

@@ -20,7 +20,9 @@ import db  # noqa: F401  Side-effects: registers CustomerTable with ALL_DB_MODEL
 import products  # noqa: F401  Side-effects
 import workflows  # noqa: F401  Side-effects
 from graphql_utils import CUSTOM_GRAPHQL_MODELS, custom_subscription_interface
+from services.lso_live import router as lso_live_router
 from services.lso_reports import router as lso_reports_router
+from services.nms_api import router as nms_router
 
 app = OrchestratorCore(base_settings=AppSettings())
 app.register_graphql(
@@ -28,3 +30,5 @@ app.register_graphql(
     graphql_models=CUSTOM_GRAPHQL_MODELS,
 )
 app.include_router(lso_reports_router, prefix="/api")
+app.include_router(lso_live_router, prefix="/api")
+app.include_router(nms_router, prefix="/api")
