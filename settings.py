@@ -23,5 +23,11 @@ class Settings(BaseSettings):
     IPv4_CORE_LINK_PREFIX: str = "10.0.10.0/24"
     IPv6_CORE_LINK_PREFIX: str = "fc00:0:0:10::/64"
 
+    # Campus
+    CAMPUS_SITE_SLUG: str = "campus"
+    CAMPUS_MGMT_PREFIX: str = "10.100.0.0/24"
+    CAMPUS_MGMT_VLAN: int = 100
+    CAMPUS_LOOPBACK_PREFIX: str = "10.100.255.0/24"
+
 
 settings = Settings()
