@@ -1,6 +1,7 @@
 """Create a corelink between two campus switches (typically core <-> dist).
 
 NetBox: aeN LAG on both switches, members attached with ``lag=``, one cable per member.
+LSO: the configuration of the LAG on the ends that are under management. Other ends get it from ``ztp_switch``.
 """
 
 from orchestrator.core.domain.base import SubscriptionModel
@@ -15,10 +16,12 @@ from products.product_blocks.corelink import CorelinkMemberBlockInactive
 from products.product_types.corelink import CorelinkInactive, CorelinkProvisioning
 from pydantic_forms.types import FormGenerator, State, UUIDstr
 from pydantic_forms.validators import choice_list
+from workflows.campus_lso import push_config
 from workflows.corelink.shared import (
     add_member,
     create_lag,
     next_ae,
+    switches_to_configure,
 )
 from workflows.shared import create_summary_form, customer_selector
 from workflows.switch.shared import free_interface_selector, switch_selector
@@ -101,6 +104,18 @@ def create_in_netbox(subscription: CorelinkProvisioning) -> State:
     return {"subscription": subscription}
 
 
+@step("Select switches under management")
+def select_switches(subscription: CorelinkProvisioning) -> State:
+    return {"switches": switches_to_configure(subscription.corelink.aggregates)}
+
+
 @create_workflow(initial_input_form=initial_input_form_generator)
 def create_corelink() -> StepList:
-    return begin >> construct_corelink_model >> store_process_subscription() >> create_in_netbox
+    return (
+        begin
+        >> construct_corelink_model
+        >> store_process_subscription()
+        >> create_in_netbox
+        >> select_switches
+        >> push_config()
+    )

@@ -9,9 +9,11 @@ from products.product_blocks.corelink import CorelinkMemberBlock, CorelinkMember
 from products.product_types.corelink import Corelink
 from pydantic_forms.types import FormGenerator, State, UUIDstr
 from pydantic_forms.validators import Choice, choice_list
+from workflows.campus_lso import push_config
 from workflows.corelink.shared import (
     add_member,
     remove_member,
+    switches_to_configure,
 )
 from workflows.switch.shared import free_interface_selector
 
@@ -79,6 +81,11 @@ def update_members(
     return {"subscription": subscription, "members_removed": len(removed), "members_added": len(add_a_ports)}
 
 
+@step("Select switches under management")
+def select_switches(subscription: Corelink) -> State:
+    return {"switches": switches_to_configure(subscription.corelink.aggregates)}
+
+
 @modify_workflow(initial_input_form=initial_input_form_generator)
 def modify_corelink() -> StepList:
-    return begin >> update_members
+    return begin >> update_members >> select_switches >> push_config()

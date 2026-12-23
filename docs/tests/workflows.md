@@ -13,6 +13,7 @@ This starts temporary Postgres and Redis containers. To use your own, set both `
 |---|---|---|
 | Starting points: a bootstrapped campus, a planned or active switch | `conftest.py`, class `Campus` | `campus.create`, `campus.adopt` |
 | NetBox | `netbox_fake.py` | Fails on an endpoint or filter it does not know. It has no rack elevation |
+| LSO and the switches | `lso_fake.py` | Only with the fixture `lso`; without it LSO is off. Renders the real templates and keeps the configuration of each switch. Does not run Ansible. Use `lso.finish` to go through callbacks and confirmations, `down` and `fail_next` for problems |
 
 ## Against a real NetBox
 

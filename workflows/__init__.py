@@ -59,6 +59,7 @@ LazyWorkflowInstance("workflows.tasks.showcase", "task_showcase")
 
 LazyWorkflowInstance("workflows.switch.create_switch", "create_switch")
 LazyWorkflowInstance("workflows.switch.ztp_switch", "ztp_switch")
+LazyWorkflowInstance("workflows.switch.modify_switch_sync", "modify_switch_sync")
 LazyWorkflowInstance("workflows.switch.terminate_switch", "terminate_switch")
 LazyWorkflowInstance("workflows.switch.validate_switch", "validate_switch")
 

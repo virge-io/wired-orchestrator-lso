@@ -1,0 +1,40 @@
+---
+# Read facts, interfaces and LLDP neighbours from Juniper campus switches. Changes nothing.
+- name: Read campus switches
+  hosts: all
+  connection: local
+  gather_facts: false
+  module_defaults:
+    # User and key come from ANSIBLE_NET_USERNAME and ANSIBLE_NET_SSH_KEYFILE
+    juniper.device.facts:
+      host: "{{ ansible_host }}"
+    juniper.device.rpc:
+      host: "{{ ansible_host }}"
+      timeout: 60
+  tasks:
+    - name: Read facts
+      juniper.device.facts:
+      register: facts
+
+    - name: Read interfaces and LLDP neighbours
+      juniper.device.rpc:
+        rpcs:
+          - get-interface-information
+          - get-lldp-neighbors-information
+        formats: json
+      register: answers
+      # The module only fails when both requests fail. Without "results" it did not get that far
+      failed_when: "'results' not in answers or answers.results | selectattr('failed') | list | length > 0"
+
+    - name: Report to the orchestrator
+      ansible.builtin.uri:
+        url: "{{ report_url }}/{{ inventory_hostname }}"
+        method: POST
+        headers:
+          X-Report-Token: "{{ lookup('ansible.builtin.env', 'LSO_REPORT_TOKEN') }}"
+        body_format: json
+        body:
+          facts: "{{ facts.facts }}"
+          interfaces: "{{ answers.results[0].parsed_output }}"
+          lldp: "{{ answers.results[1].parsed_output }}"
+        status_code: 204

@@ -1,0 +1,175 @@
+{#- Everything WFO configures is in configuration groups, so it stays apart from what an engineer sets by hand.
+    "replace:" makes each group exactly what is below. Statements outside the groups win over them. -#}
+{% macro text(value) %}"{{ value | string | replace('\\', '\\\\') | replace('"', '\\"') | replace('\n', '\\n') }}"{% endmacro %}
+groups {
+{% if campus.base %}
+{%   set base = campus.base %}
+{%   set system = base.system %}
+    replace:
+    wfo-base {
+        system {
+            host-name {{ base.hostname }};
+{%   if system.domain_name | default('') %}
+            domain-name {{ system.domain_name }};
+{%   endif %}
+{%   if system.login_message | default('') or system.users | default([]) %}
+            login {
+{%   if system.login_message | default('') %}
+                message {{ text(system.login_message) }};
+{%   endif %}
+{%   for user in system.users | default([]) %}
+                user {{ user.username }} {
+                    class {{ user.class | default('super-user') }};
+                    authentication {
+{%     if user.password_hash | default('') %}
+                        encrypted-password {{ text(user.password_hash) }};
+{%     endif %}
+{%     if user.ssh_key | default('') %}
+                        {{ user.ssh_key.split() | first }} {{ text(user.ssh_key) }};
+{%     endif %}
+                    }
+                }
+{%   endfor %}
+            }
+{%   endif %}
+            services {
+                ssh {
+                    root-login deny;
+                }
+                netconf {
+                    ssh;
+                }
+            }
+{%   if system.dns_servers | default([]) %}
+            name-server {
+{%     for server in system.dns_servers %}
+                {{ server.host }};
+{%     endfor %}
+            }
+{%   endif %}
+            syslog {
+                file messages {
+                    any notice;
+                    authorization info;
+                }
+{%   for server in system.syslog_servers | default([]) %}
+                host {{ server.host }} {
+                    any notice;
+{%     if server.port | default('') %}
+                    port {{ server.port }};
+{%     endif %}
+                }
+{%   endfor %}
+            }
+{%   if system.ntp_servers | default([]) %}
+            ntp {
+{%     for server in system.ntp_servers %}
+                server {{ server.host }};
+{%     endfor %}
+            }
+{%   endif %}
+        }
+        chassis {
+            aggregated-devices {
+                ethernet {
+                    device-count 32;
+                }
+            }
+        }
+        interfaces {
+            irb {
+                unit {{ base.mgmt_vlan }} {
+                    family inet {
+{%   if base.is_core %}
+                        address {{ base.mgmt_address }} {
+                            vrrp-group 1 {
+                                virtual-address {{ base.gateway }};
+{#   the lowest address, so the first core switch, is the master #}
+                                priority {{ 255 - (base.mgmt_address.split('/')[0].split('.') | last | int) }};
+                                accept-data;
+                            }
+                        }
+{%   else %}
+                        address {{ base.mgmt_address }};
+{%   endif %}
+                    }
+                }
+            }
+{%   if base.loopback %}
+            lo0 {
+                unit 0 {
+                    family inet {
+                        address {{ base.loopback }}/32;
+                    }
+                }
+            }
+{%   endif %}
+        }
+{#   the core is itself the gateway of the management VLAN, so its next hop is outside the campus #}
+{%   set next_hop = (system.core_next_hop | default('')) if base.is_core else base.gateway %}
+{%   if next_hop %}
+        routing-options {
+            static {
+                route 0.0.0.0/0 next-hop {{ next_hop }};
+            }
+        }
+{%   endif %}
+        protocols {
+            lldp {
+                interface all;
+            }
+            lldp-med {
+                interface all;
+            }
+        }
+        vlans {
+            mgmt {
+                vlan-id {{ base.mgmt_vlan }};
+                l3-interface irb.{{ base.mgmt_vlan }};
+            }
+{%   for vlan in base.vlans %}
+            {{ vlan.name }} {
+                vlan-id {{ vlan.id }};
+            }
+{%   endfor %}
+        }
+    }
+{% endif %}
+{% for link in campus.corelinks %}
+    replace:
+    wfo-corelink-{{ link.name }} {
+        interfaces {
+{%   for member in link.members %}
+            {{ member }} {
+                description {{ text('corelink member ' ~ link.name) }};
+                ether-options {
+                    802.3ad {{ link.name }};
+                }
+            }
+{%   endfor %}
+            {{ link.name }} {
+                description {{ text(link.description) }};
+                aggregated-ether-options {
+                    lacp {
+                        active;
+                    }
+                }
+                unit 0 {
+                    family ethernet-switching {
+                        interface-mode trunk;
+                        vlan {
+                            members all;
+                        }
+                    }
+                }
+            }
+        }
+    }
+{% endfor %}
+}
+{% if campus.base %}
+apply-groups wfo-base;
+{% endif %}
+{% for link in campus.corelinks %}
+apply-groups wfo-corelink-{{ link.name }};
+{% endfor %}

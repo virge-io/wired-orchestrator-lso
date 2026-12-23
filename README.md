@@ -141,6 +141,8 @@ COMPOSE_PROFILES=lso LSO_ENABLED=True docker compose up
 
 This will build the Docker image for LSO locally, and make the orchestrator use the included Ansible playbooks.
 
+For the Juniper campus switches, see [`docs/campus.md`](docs/campus.md).
+
 To also start a chat frontend with an AI agent that can search the orchestrator, see [AI agents](#ai-agents).
 
 ### Using the example orchestrator
