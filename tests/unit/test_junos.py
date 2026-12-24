@@ -68,6 +68,12 @@ def test_optional_settings_leave_nothing_behind():
         assert word not in text
 
 
+def test_the_first_core_switch_is_the_spanning_tree_root():
+    for address, priority in (("10.100.0.2/24", "4k"), ("10.100.0.3/24", "8k"), ("10.100.0.5/24", "16k")):
+        assert f"bridge-priority {priority};" in render(base=CORE | {"mgmt_address": address})
+    assert "bridge-priority" not in render(base=DIST)
+
+
 def test_a_cleartext_password_is_refused(monkeypatch):
     context = type(
         "Context", (), {"data": {"campus_base_system": {"users": [{"username": "x", "password_hash": "x"}]}}}

@@ -73,6 +73,7 @@ sequenceDiagram
 - **A switch that does not answer** after the commit restores its old configuration after five minutes, and the workflow fails. Retry after that time.
 - **What was confirmed is what is committed.** If NetBox changed in between, the commit stops. Abort and start again.
 - **Order.** A new corelink goes to the far end first, because the core end cuts the old path.
+- **Loops.** Every corelink turns RSTP on for its LAG. The first core switch is the root, the next one is the backup. Ports without a corelink keep the RSTP setting they already had.
 - **Last corelink.** `terminate_corelink` leaves the configuration on a switch that has no other corelink, because removing it cuts that switch off.
 
 | Where | What |
