@@ -121,6 +121,15 @@ groups {
             lldp-med {
                 interface all;
             }
+{%   if base.is_core %}
+{#   The core is the root, and the first core switch before the others, like VRRP: 4k for the address after the gateway,
+     8k for the next. A distribution switch keeps the default, 32k. The corelinks turn RSTP on for their own LAG. #}
+{%     set mgmt = base.mgmt_address.split('/')[0].split('.') | last | int %}
+{%     set position = mgmt - (base.gateway.split('.') | last | int) %}
+            rstp {
+                bridge-priority {{ [[position, 1] | max, 7] | min * 4 }}k;
+            }
+{%   endif %}
         }
         vlans {
             mgmt {
@@ -162,6 +171,11 @@ groups {
                         }
                     }
                 }
+            }
+        }
+        protocols {
+            rstp {
+                interface {{ link.name }};
             }
         }
     }
